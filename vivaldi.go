@@ -6,6 +6,8 @@ package whisper
 import (
 	"sync"
 	"time"
+
+	"github.com/ORBTR/aether/metrics"
 )
 
 // vivaldiEWMAAlpha weights a fresh predicted-RTT sample against the running
@@ -15,11 +17,13 @@ import (
 const vivaldiEWMAAlpha = 0.3
 
 // peerCoordEntry is a peer's last-known gossiped coordinate plus an EWMA of the
-// predicted RTT to it.
+// predicted RTT to it. smoothed is set by the first Observe, whose sample it
+// takes outright (hasEWMA reports it set); an entry RecordGossip creates has
+// none until then.
 type peerCoordEntry struct {
 	coord     Coord
-	gossipErr float64 // the peer's last-gossiped error estimate
-	smoothed  float64 // EWMA of predicted RTT (ms); 0 until the first observation
+	gossipErr float64      // the peer's last-gossiped error estimate
+	smoothed  metrics.EWMA // predicted RTT (ms), gain vivaldiEWMAAlpha
 	hasEWMA   bool
 }
 
@@ -61,13 +65,11 @@ func (v *VivaldiCoords) Observe(peerID string, rtt time.Duration, peerCoord Coor
 	}
 	entry := v.peers[peerID]
 	entry.coord = peerCoord
-	predicted := Distance(v.self, peerCoord)
-	if entry.hasEWMA {
-		entry.smoothed = vivaldiEWMAAlpha*predicted + (1-vivaldiEWMAAlpha)*entry.smoothed
-	} else {
-		entry.smoothed = predicted
+	if !entry.hasEWMA {
+		entry.smoothed = metrics.NewEWMA(vivaldiEWMAAlpha, metrics.FromFirstSample, 0)
 		entry.hasEWMA = true
 	}
+	entry.smoothed.Observe(Distance(v.self, peerCoord))
 	v.peers[peerID] = entry
 }
 
@@ -126,7 +128,7 @@ func (v *VivaldiCoords) PredictRTT(peerID string) (float64, bool) {
 	if !ok || !entry.hasEWMA {
 		return 0, false
 	}
-	return entry.smoothed, true
+	return entry.smoothed.Value(), true
 }
 
 // PeerCoord returns a peer's last-known gossiped coordinate.
