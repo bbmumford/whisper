@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.21](https://github.com/bbmumford/whisper/compare/v0.0.20...v0.0.21) (2026-12-13)
+
+
+### Bug Fixes
+
+* whisper requires golang.org/x/net v0.64.0, whose idna package checks each DNS label's length before converting a hostname, so a long invalid hostname no longer costs unbounded CPU ([9a8c236](https://github.com/bbmumford/whisper/commit/9a8c2361d005d8c73f6d3bd0a926e8f873436e6e))
+
 ## [0.0.20](https://github.com/bbmumford/whisper/compare/v0.0.19...v0.0.20) (2026-11-26)
 
 
